@@ -14,10 +14,14 @@ const REMINDER_DAYS = 11
 const SendMembershipReminders = (admin: Admin.app.App) => {
   const firestore = admin.firestore();
 
-  async function wasEmailSent(user: User) {
+  function templateNameFor(user: User) {
+    return user.stripeSubscriptionStatus === 'active' ? 'membershipAutoRenewing' : 'membershipExpiresSoon'
+  }
+
+  async function wasEmailSent(user: User, templateName: string) {
     const docs = await firestore.collection('mail')
         .where("toUids", "array-contains", user.uid)
-        .where("template.name", "==", "membershipExpiresSoon")
+        .where("template.name", "==", templateName)
         .where("delivery.startTime", ">", dayjs().subtract(REMINDER_DAYS, 'day').toDate())
         .where("delivery.startTime", "<", dayjs().toDate())
         .get()
@@ -31,7 +35,7 @@ const SendMembershipReminders = (admin: Admin.app.App) => {
       toUids: [user.uid],
       bcc: 'membership@belmontrunners.com',
       template: {
-        name: "membershipExpiresSoon",
+        name: templateNameFor(user),
         data: {
           displayName: user.displayName,
           expirationDate: dayjs(user.membershipExpiresAt).format('dddd, MMMM Do YYYY'),
@@ -61,7 +65,7 @@ const SendMembershipReminders = (admin: Admin.app.App) => {
       return isMembershipExpiresSoon
     })
         .filter((user: User) =>
-            resolve(wasEmailSent(user))
+            resolve(wasEmailSent(user, templateNameFor(user)))
                 .tap((wasSent: boolean) => console.log('user.uid:', user.uid,
                     ', REMINDER_DAYS:', REMINDER_DAYS,
                     ', wasEmailSent:', wasSent))
