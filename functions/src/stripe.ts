@@ -19,6 +19,7 @@ interface CreateCheckoutSessionParams {
   origin: string
   returnUrl: string
   customerEmail: string
+  mode?: 'payment' | 'subscription'
 }
 
 interface ConfirmCheckoutSessionParams {
@@ -65,6 +66,7 @@ const Stripe = (admin: Admin.app.App, config: StripeConfig) => {
 
     const uid = assertAuth(context)
     const { amountInCents, description, origin, returnUrl, customerEmail } = data
+    const mode: 'payment' | 'subscription' = data.mode === 'subscription' ? 'subscription' : 'payment'
 
     const userDataRef = firestore.doc(`users/${uid}`)
     const userDoc = await userDataRef.get()
@@ -89,7 +91,7 @@ const Stripe = (admin: Admin.app.App, config: StripeConfig) => {
     try {
       const session = await stripe.checkout.sessions.create({
         ui_mode: 'embedded_page',
-        mode: 'payment',
+        mode,
         line_items: [{
           price_data: {
             currency: 'usd',
@@ -98,12 +100,20 @@ const Stripe = (admin: Admin.app.App, config: StripeConfig) => {
               description: description || 'Annual membership for Belmont Runners',
             },
             unit_amount: amount,
+            ...(mode === 'subscription' ? { recurring: { interval: 'year' as const } } : {}),
           },
           quantity: 1,
         }],
-        customer_email: customerEmail,
         metadata: { uid },
         return_url: returnUrl,
+        ...(mode === 'subscription'
+          ? {
+            subscription_data: { metadata: { uid } },
+            ...(userDataJS.stripeCustomerId
+              ? { customer: userDataJS.stripeCustomerId }
+              : { customer_email: customerEmail }),
+          }
+          : { customer_email: customerEmail }),
       })
       info('checkout session created.', { id: session.id })
       return { clientSecret: session.client_secret }
