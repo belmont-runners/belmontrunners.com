@@ -7,6 +7,7 @@ import GetMembers from './getMembers'
 import PurgeUsersUnder13 from './purgeUsersUnder13'
 import SendMembershipReminders from './sendMembershipReminders'
 import Stripe from './stripe'
+import StripeWebhook from './stripeWebhook'
 import UpdateEvents from './updateEvents'
 import Users2Contacts from './users2Contacts'
 import * as functions from 'firebase-functions/v1'
@@ -28,6 +29,8 @@ const openweathermapCityId = defineString('OPENWEATHERMAP_CITY_ID')
 const stripeMembershipFeeInCents = defineString('STRIPE_MEMBERSHIP_FEE_IN_CENTS')
 const stripeSecretKeyLive = defineSecret('STRIPE_SECRET_KEY_LIVE')
 const stripeSecretKeyTest = defineSecret('STRIPE_SECRET_KEY_TEST')
+const stripeWebhookSecretLive = defineSecret('STRIPE_WEBHOOK_SECRET_LIVE')
+const stripeWebhookSecretTest = defineSecret('STRIPE_WEBHOOK_SECRET_TEST')
 
 const auth2Users = new Auth2Users(admin)
 const generateICal = GenerateICal()
@@ -141,6 +144,18 @@ export const createCheckoutSession = functions
 export const confirmCheckoutSession = functions
   .runWith({ memory: '512MB', secrets: [stripeSecretKeyLive, stripeSecretKeyTest] })
   .https.onCall((data, context) => stripeConfig().confirmCheckoutSession(data, context))
+
+const stripeWebhookHandler = () => StripeWebhook(admin, {
+  secretKeys: { live: stripeSecretKeyLive.value(), test: stripeSecretKeyTest.value() },
+  webhookSecrets: { live: stripeWebhookSecretLive.value(), test: stripeWebhookSecretTest.value() }
+})
+
+export const stripeWebhook = functions
+  .runWith({
+    memory: '512MB',
+    secrets: [stripeSecretKeyLive, stripeSecretKeyTest, stripeWebhookSecretLive, stripeWebhookSecretTest]
+  })
+  .https.onRequest((req, res) => stripeWebhookHandler()(req, res))
 
 export const addContact = functions
   .runWith({ memory: '512MB' })

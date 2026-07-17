@@ -3,6 +3,7 @@ import * as Admin from 'firebase-admin'
 import { User } from './User'
 import StripeAPI from 'stripe'
 import calc from './membershipUtils'
+import extendMembershipExpiry from './extendMembershipExpiry'
 
 const {
   info,
@@ -162,20 +163,7 @@ const Stripe = (admin: Admin.app.App, config: StripeConfig) => {
 
     const userDoc = await userDataRef.get()
     const userDataJS: User = userDoc.data() as User
-    const { membershipExpiresAt } = userDataJS
-
-    let newMembershipExpiresAt
-    const yearFromNow = dayjs().add(1, 'year')
-    if (membershipExpiresAt) {
-      const membershipExpiresAtPlusOneYear = dayjs(membershipExpiresAt).add(1, 'year')
-      if (membershipExpiresAtPlusOneYear.isBefore(yearFromNow)) {
-        newMembershipExpiresAt = yearFromNow
-      } else {
-        newMembershipExpiresAt = membershipExpiresAtPlusOneYear
-      }
-    } else {
-      newMembershipExpiresAt = yearFromNow
-    }
+    const newMembershipExpiresAt = extendMembershipExpiry(userDataJS.membershipExpiresAt)
 
     const amount = session.amount_total || 0
     const values = {
