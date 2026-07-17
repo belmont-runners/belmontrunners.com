@@ -148,6 +148,16 @@ const Stripe = (admin: Admin.app.App, config: StripeConfig) => {
         `Payment has not succeeded. Status: ${session.payment_status}`)
     }
 
+    if (session.mode === 'subscription') {
+      // The stripeWebhook handler (checkout.session.completed) is the sole writer of
+      // membership/Firestore state for subscription-mode sessions — this call is read-only,
+      // just confirming success to the client. Subscription-mode sessions don't carry a
+      // payment_intent the way payment-mode ones do, so session.subscription is used instead.
+      const confirmationNumber = session.subscription as string
+      info('subscription checkout session confirmed (read-only).', { confirmationNumber })
+      return { confirmationNumber }
+    }
+
     const confirmationNumber = session.payment_intent as string
 
     // Idempotency: check if this payment was already confirmed
