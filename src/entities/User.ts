@@ -25,6 +25,9 @@ export interface IUserOptionalProps {
   didReceivedShirt?: boolean | null
   gender?: string | null
   membershipExpiresAt?: string | null
+  stripeCustomerId?: string | null
+  stripeSubscriptionId?: string | null
+  stripeSubscriptionStatus?: string | null
   createdAt?: string | null
   lastSignedInAt?: string | null
   emailVerified?: boolean | null
