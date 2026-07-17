@@ -52,6 +52,7 @@ function SignUpStepPayment({
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [confirmationNumber, setConfirmationNumber] = useState('')
   const [checkoutMounted, setCheckoutMounted] = useState(false)
+  const [autoRenew, setAutoRenew] = useState(false)
   const checkoutRef = useRef<any>(null)
   const checkoutContainerRef = useRef<HTMLDivElement>(null)
 
@@ -121,7 +122,8 @@ function SignUpStepPayment({
         description: `Annual membership for Belmont Runners. name: ${displayName} email: ${email} uid: ${uid}`,
         origin: window.origin,
         returnUrl: `${window.origin}/join?session_id={CHECKOUT_SESSION_ID}`,
-        customerEmail: email
+        customerEmail: email,
+        mode: autoRenew ? 'subscription' : 'payment'
       })
       const data = response.data as { clientSecret: string }
 
@@ -158,7 +160,7 @@ function SignUpStepPayment({
         setIsSubmitting(false)
       }
     }
-  }, [checkoutMounted, totalAmount, displayName, email, uid])
+  }, [checkoutMounted, totalAmount, displayName, email, uid, autoRenew])
 
   const getBody = () => {
     if (confirmationNumber) {
@@ -243,6 +245,18 @@ function SignUpStepPayment({
                   )}`}
               </div>
             )}
+            <div className="form-check mt-3">
+              <input
+                type="checkbox"
+                className="form-check-input"
+                id="autoRenewCheckbox"
+                checked={autoRenew}
+                onChange={(e) => setAutoRenew(e.target.checked)}
+              />
+              <label className="form-check-label" htmlFor="autoRenewCheckbox">
+                Auto-renew yearly via Stripe
+              </label>
+            </div>
           </>
         )}
         <div ref={checkoutContainerRef} className="mt-3" />
