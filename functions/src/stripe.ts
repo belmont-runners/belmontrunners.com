@@ -28,6 +28,11 @@ interface ConfirmCheckoutSessionParams {
   origin: string
 }
 
+interface CreateBillingPortalSessionParams {
+  origin: string
+  returnUrl: string
+}
+
 interface StripeConfig {
   membershipFeeInCents: string
   secretKeys: {
@@ -208,7 +213,33 @@ const Stripe = (admin: Admin.app.App, config: StripeConfig) => {
     return { confirmationNumber }
   }
 
-  return { createCheckoutSession, confirmCheckoutSession }
+  const createBillingPortalSession = async (data: CreateBillingPortalSessionParams, context?: https.CallableContext) => {
+    info('createBillingPortalSession() called.', 'data:', data)
+
+    const uid = assertAuth(context)
+    const { origin, returnUrl } = data
+    const stripe = getStripeInstance(origin)
+
+    const userDoc = await firestore.doc(`users/${uid}`).get()
+    const userDataJS: User = userDoc.data() as User
+    if (!userDataJS?.stripeCustomerId) {
+      throw new https.HttpsError('failed-precondition', 'No Stripe customer on file for this user.')
+    }
+
+    try {
+      const session = await stripe.billingPortal.sessions.create({
+        customer: userDataJS.stripeCustomerId,
+        return_url: returnUrl,
+      })
+      info('billing portal session created.', { customerId: userDataJS.stripeCustomerId })
+      return { url: session.url }
+    } catch (err) {
+      warn('billing portal session create error.', { err })
+      throw new https.HttpsError('invalid-argument', JSON.stringify(err))
+    }
+  }
+
+  return { createCheckoutSession, confirmCheckoutSession, createBillingPortalSession }
 }
 
 export default Stripe
