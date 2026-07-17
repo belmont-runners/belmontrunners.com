@@ -145,6 +145,10 @@ export const confirmCheckoutSession = functions
   .runWith({ memory: '512MB', secrets: [stripeSecretKeyLive, stripeSecretKeyTest] })
   .https.onCall((data, context) => stripeConfig().confirmCheckoutSession(data, context))
 
+export const createBillingPortalSession = functions
+  .runWith({ memory: '512MB', secrets: [stripeSecretKeyLive, stripeSecretKeyTest] })
+  .https.onCall((data, context) => stripeConfig().createBillingPortalSession(data, context))
+
 const stripeWebhookHandler = () => StripeWebhook(admin, {
   secretKeys: { live: stripeSecretKeyLive.value(), test: stripeSecretKeyTest.value() },
   webhookSecrets: { live: stripeWebhookSecretLive.value(), test: stripeWebhookSecretTest.value() }

@@ -1,7 +1,7 @@
-import React from 'react'
+import React, { useState } from 'react'
 import * as PropTypes from 'prop-types'
 import { connect } from 'react-redux'
-import { Card, CardContent, Typography } from '@mui/material'
+import { Button, Card, CardContent, Typography } from '@mui/material'
 import { IRedisState, IUser } from '../../entities/User'
 import calc from '../../utilities/membershipUtils'
 import { compose } from 'underscore'
@@ -10,6 +10,8 @@ import localizedFormat from 'dayjs/plugin/localizedFormat'
 dayjs.extend(localizedFormat)
 import { Link } from 'react-router-dom'
 import { JOIN } from '../../urls'
+import { functions } from '../../firebase'
+import { httpsCallable } from 'firebase/functions'
 
 interface Props {
   userData: any
@@ -18,10 +20,39 @@ interface Props {
 function Membership({ userData }: Props) {
   const userDataJS: IUser = userData.toJS()
   const membershipStatus = calc(userDataJS)
+  const hasActiveAutoRenewal = userDataJS.stripeSubscriptionStatus === 'active'
+
+  const [isOpeningPortal, setIsOpeningPortal] = useState(false)
+  const [portalErrorMessage, setPortalErrorMessage] = useState<string>()
+
+  const handleManageSubscription = async () => {
+    setIsOpeningPortal(true)
+    setPortalErrorMessage(undefined)
+    try {
+      const createBillingPortalSessionFn = httpsCallable(functions, 'createBillingPortalSession')
+      const response = await createBillingPortalSessionFn({
+        origin: window.origin,
+        returnUrl: window.location.href
+      })
+      const data = response.data as { url: string }
+      window.location.href = data.url
+    } catch (error) {
+      console.warn('Error creating billing portal session:', error)
+      setPortalErrorMessage('Failed to open subscription management. Please try again.')
+      setIsOpeningPortal(false)
+    }
+  }
 
   const getMembershipStatusMessage = () => {
     if (membershipStatus.isAMember) {
-      if (membershipStatus.isMembershipExpiresSoon) { // isAMember && isMembershipExpiresSoon
+      if (hasActiveAutoRenewal) { // isAMember && auto-renewing, regardless of expiry-soon
+        return (
+            <>
+              Your membership auto-renews on <span
+                className="text-success">{dayjs(userDataJS.membershipExpiresAt).format('LL')}</span>.
+            </>
+        )
+      } else if (membershipStatus.isMembershipExpiresSoon) { // isAMember && isMembershipExpiresSoon
         return (
             <>
               Your membership expires on <span
@@ -68,6 +99,23 @@ function Membership({ userData }: Props) {
                 getMembershipStatusMessage()
               }
             </Typography>
+            {userDataJS.stripeSubscriptionId && (
+              <div className="mt-2">
+                <Button
+                  variant="outlined"
+                  size="small"
+                  disabled={isOpeningPortal}
+                  onClick={handleManageSubscription}
+                >
+                  {isOpeningPortal ? 'Loading...' : 'Manage subscription'}
+                </Button>
+                {portalErrorMessage && (
+                  <Typography color="error" variant="body2" className="mt-1">
+                    {portalErrorMessage}
+                  </Typography>
+                )}
+              </div>
+            )}
           </CardContent>
         </div>
       </Card>
